@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Detector de Colores Estable</title>
+
+  <style>
+    body { 
+      font-family: Arial; 
+      text-align: center; 
+      margin: 0; 
+      padding: 0; 
+      overflow: hidden; 
+      height: 100vh;
+      background: linear-gradient(-45deg, #ff0066, #ffcc00, #00ffff, #6600ff, #ff00ff);
+      background-size: 1000% 1000%;
+      animation: gradientBG 20s ease infinite;
+      color: white;
+    }
+
+    @keyframes gradientBG {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    #video {
+      width: 400px;
+      height: 300px;
+      object-fit: cover;
+      border: 3px solid white;
+      margin-top: 20px;
+      background: black;
+    }
+
+    #colorBox {
+      width: 120px;
+      height: 120px;
+      border: 3px solid white;
+      margin: 20px auto;
+    }
+
+    #info {
+      font-size: 26px;
+      font-weight: bold;
+      margin-top: 10px;
+      text-shadow: 2px 2px 8px rgba(0,0,0,0.7);
+    }
+
+    canvas { display:none; }
+
+    .btn-regresar {
+      padding: 10px 20px;
+      font-size: 18px;
+      background: #444;
+      color: white;
+      border: 1px solid #222;
+      border-radius: 6px;
+      cursor: pointer;
+      margin: 25px auto;
+      display: block; 
+    }
+
+    .btn-regresar:hover {
+      background: #666;
+    }
+
+    
+    .autor {
+      margin-top: 20px;
+      font-size: 20px;
+      letter-spacing: 1px;
+      animation: brillo 3s infinite alternate ease-in-out;
+      text-shadow: 0 0 8px #fff, 0 0 15px #ff00ff;
+      font-weight: bold;
+    }
+
+    @keyframes brillo {
+      0% { opacity: 0.4; transform: scale(1); }
+      50% { opacity: 1; transform: scale(1.05); }
+      100% { opacity: 0.6; transform: scale(1); }
+    }
+
+  </style>
+</head>
+
+<body>
+
+<h1>Detector de Colores en Tiempo Real </h1>
+
+<video id="video" autoplay playsinline></video>
+
+<div id="colorBox"></div>
+<p id="info">Detectando...</p>
+
+<button class="btn-regresar" onclick="window.location.href='index.html'">
+  ⬅ Regresar
+</button>
+
+
+<p class="autor">Desarrollado por Tienyuth Martinez Vera </p>
+
+<canvas id="canvas" width="400" height="300"></canvas>
+
+<script>
+
+  const video = document.getElementById("video");
+  const canvas = document.getElementById("canvas");
+  const ctx = canvas.getContext("2d");
+  const colorBox = document.getElementById("colorBox");
+  const info = document.getElementById("info");
+
+  navigator.mediaDevices.getUserMedia({ video: true })
+    .then(stream => video.srcObject = stream)
+    .catch(() => alert("No se pudo acceder a la cámara"));
+
+  const colores = [
+    { nombre: "Rojo", hue: 0 },
+    { nombre: "Naranja", hue: 30 },
+    { nombre: "Marrón", hue: 25 },
+    { nombre: "Amarillo", hue: 60 },
+    { nombre: "Caqui", hue: 72 },
+    { nombre: "Beige", hue: 50 },
+    { nombre: "Verde", hue: 120 },
+    { nombre: "Turquesa", hue: 160 },
+    { nombre: "Cian", hue: 180 },
+    { nombre: "Celeste", hue: 200 },
+    { nombre: "Azul", hue: 240 },
+    { nombre: "Violeta", hue: 260 },
+    { nombre: "Lila", hue: 270 },
+    { nombre: "Púrpura", hue: 275 },
+    { nombre: "Morado", hue: 285 },
+    { nombre: "Fucsia", hue: 300 },
+    { nombre: "Rosa", hue: 330 }
+  ];
+
+  function rgbToHsv(r,g,b){
+    r/=255; g/=255; b/=255;
+    let max=Math.max(r,g,b), min=Math.min(r,g,b);
+    let h, s, v=max;
+    let d=max-min;
+
+    s=max===0?0:d/max;
+
+    if(max===min) h=0;
+    else{
+      switch(max){
+        case r: h=(g-b)/d+(g<b?6:0); break;
+        case g: h=(b-r)/d+2; break;
+        case b: h=(r-g)/d+4; break;
+      }
+      h*=60;
+    }
+
+    return {h,s:s*100,v:v*100};
+  }
+
+  function identificarColor(hsv){
+    const {h,s,v}=hsv;
+
+    if(v<12) return "Negro";
+    if(v>90 && s<12) return "Blanco";
+    if(s<15 && v>=20 && v<=85) return "Gris";
+    if(s<18 && v>=85 && v<=95) return "Plateado";
+    if(h>=40&&h<=55 && s>45 && v>70) return "Dorado";
+    if(h>=40&&h<=55 && s<40 && v>70) return "Beige";
+
+    let mejor=colores[0], dif=999;
+
+    for(const c of colores){
+      let d=Math.abs(h-c.hue);
+      if(d>180) d=360-d;
+      if(d<dif){
+        dif=d;
+        mejor=c;
+      }
+    }
+
+    return mejor.nombre;
+  }
+
+  function detectar(){
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+    const pixel = ctx.getImageData(canvas.width/2, canvas.height/2, 1, 1).data;
+    const [r,g,b] = pixel;
+
+    const nombre = identificarColor(rgbToHsv(r,g,b));
+
+    colorBox.style.background = `rgb(${r},${g},${b})`;
+    info.textContent = nombre;
+
+    requestAnimationFrame(detectar);
+  }
+
+  detectar();
+</script>
+
+</body>
+</html>
